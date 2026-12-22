@@ -1,0 +1,4 @@
+﻿seo-audits/
+.env
+.env.*
+!.env.example
