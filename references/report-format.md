@@ -4,9 +4,9 @@ Create exactly these two narrative reports plus data artifacts. Prefer readable 
 
 ## 1. Findings and action report
 
-Include site, environment, date/time zone, scope, sources, audit gates and coverage. Executive summary: verified findings with severity (P0 critical, P1 important, P2 improvement), affected URL, evidence, user/business impact, proposed next action, owner, status, approval, and acceptance test. Include a technical checklist and separate ORG-04 and F04-04 sections if relevant. Explicitly mark what was verified, what was proposed, what was actually changed and what needs more data. Cite direct URLs or evidence file locations. Include monitoring dates only as proposed unless agreed.
+Include site, environment, date/time zone, scope, sources, audit gates and coverage. Executive summary: verified findings with severity (P0 critical, P1 important, P2 improvement), affected URL, evidence, user/business impact, proposed next action, owner, status, approval, and acceptance test. Include a technical checklist and separate workstream sections if relevant. Explicitly mark what was verified, what was proposed, what was actually changed and what needs more data. Cite direct URLs or evidence file locations. Include monitoring dates only as proposed unless agreed.
 
-## 2. Farjad's team-lead update
+## 2. Team update
 
 Short first-person update in straightforward English. Include date, ticket(s), what I checked, what I found, what I completed, what remains, next actions/owners, blocks/approvals, actual time if measured, and link to detailed evidence. Do not imply that I performed browser, GSC, GA4, backlink, live publishing or booking tests when they were not performed. Use updates ready to paste into ticket/Slack; do not send without explicit authorization.
 

@@ -1,4 +1,18 @@
-﻿seo-audits/
+seo-audits/
 .env
 .env.*
 !.env.example
+
+# Local inputs, client outputs and credentials
+data/
+reports/
+private/
+*.csv
+*.tsv
+*.xlsx
+*.sqlite*
+*.log
+__pycache__/
+*.py[cod]
+credentials*.json
+token*.json
