@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>GA4 · Performance comparison</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#172d40;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1200px;margin:auto;padding:28px 4%}header,.flex,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #ccd6de;padding-bottom:16px}strong{font-size:17px}small,label,footer{font-size:13px;color:#516675}
+h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.05em;margin:25px 0 4px}p{margin:5px 0 16px;color:#465d70}
+select,input,button{font:inherit;color:inherit;background:white;border:1px solid #cdd6df;border-radius:7px;padding:9px 12px;max-width:100%}button,select{cursor:pointer}button[aria-pressed=true]{background:#19374c;color:white;border-color:#19374c}
+label{display:grid;gap:4px;font-weight:600}#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0 12px}
+article,section{background:white;border:1px solid #dce3e8;border-radius:12px;padding:18px;min-width:0}article b{display:block;overflow-wrap:anywhere;min-height:46px}
+.num{font-size:26px;font-weight:650;letter-spacing:-.04em}.up{color:#007163}.down{color:#b04328}
+.bar{height:8px;border-radius:2px;background:#b7c6d8;margin:5px 0}.now{background:#087e80}
+aside{background:#e1eeee;border-left:4px solid #078184;padding:14px 18px;margin-bottom:22px}
+section{padding:22px}nav{justify-content:flex-start}section .flex{margin:16px 0}
+.row{display:grid;grid-template-columns:29% 29% 14% 14% 14%;align-items:center;min-height:58px;border-top:1px solid #e3e9ef;text-align:right;font-weight:550}
+.row>:first-child{text-align:left;overflow-wrap:anywhere;padding-right:10px}.head{font-size:12px;color:#54687a;min-height:40px}
+.dot{display:inline-block;background:#b7c6d8;width:10px;height:10px;border-radius:2px;margin-right:5px}.dot.now{background:#087e80}
+footer{margin:16px 0 30px}#more{margin-top:12px}details{margin:14px 0}summary{cursor:pointer}
+@media(max-width:820px){#cards{grid-template-columns:1fr 1fr}.row{grid-template-columns:40% repeat(3,20%);font-size:13px}.row>:nth-child(2){grid-column:1/-1;grid-row:2}.row{padding:8px 0}section,article{padding:12px}.flex>*{max-width:100%}.num{font-size:22px}nav{gap:4px}button{padding:8px}article b{font-size:13px}}
+@media print{body{background:white;print-color-adjust:exact}header button,#more{display:none}.row,article{break-inside:avoid}main{padding:0}}
+</style>
+<main>
+<header><strong id="site"></strong><small id="stamp"></small><button onclick="print()">Print / PDF</button></header>
+<h1>Traffic &amp; event performance</h1>
+<p id="note"></p>
+<div class="flex"><label>Earlier period<select id="before"></select></label><label>Later period<select id="after"></select></label><label>Compare<select id="mode"><option>Daily averages</option><option>Period totals</option></select></label></div>
+<div id="cards"></div><aside id="story"></aside>
+<section><nav id="tabs"></nav>
+<div class="flex"><input type="search" id="query" aria-label="Search rows" placeholder="Search…"><select aria-label="Metric" id="metric"></select><select aria-label="Order" id="order"><option>Largest later values</option><option>Biggest gains</option><option>Biggest drops</option><option>Earlier only</option><option>Later only</option></select></div>
+<div class="flex"><small id="legend"></small><small id="count"></small></div>
+<div id="table"></div><button id="more">Show 25 more</button></section>
+<footer id="foot"></footer>
+</main>
+<script>
+const data=__DATA__;
+const $=id=>document.getElementById(id), el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text??'';e.className=cls||'';return e};
+const names={events:'Events',pages:'Landing pages',channels:'Channels'},metrics={events:['Event count'],pages:['Sessions','Key events'],channels:['Sessions','Key events','Engagement rate','Session key event rate']};
+const periods=data.periods, windows=[...new Map(periods.map(p=>[p.start+'/'+p.end,p])).values()];
+const label=p=>p.start+' – '+p.end+' · '+p.days+' days';
+const option=(id,text,value)=>{let e=el('option',text);e.value=value;$(id).append(e)};
+const get=(kind,id)=>periods.find(x=>x.kind===kind&&x.start+'/'+x.end===$(id).value);
+const rate=m=>m.endsWith('rate'), daily=()=>$('mode').selectedIndex===0;
+const fmt=(n,m)=>n==null?'—':rate(m)?(n*100).toFixed(2)+'%':n.toLocaleString('en-US',{maximumFractionDigits:n>0&&n<.1?4:2});
+const value=(p,k,m)=>{let n=p?.map.get(k)?.[m];return n==null?null:n/(daily()&&!rate(m)?p.days:1)};
+function diff(a,b,m){
+ if(a==null||b==null)return '—';
+ if(!a&&!rate(m))return b?'From 0':'0';
+ let n=rate(m)?100*(b-a):100*(b/a-1);
+ return (n>0?'+':'')+n.toFixed(rate(m)?2:1)+(rate(m)?' pp':'%')
+}
+function bars(a,b,max){
+ let box=el('div');
+ for(let [v,c] of [[a,'bar'],[b,'bar now']]){
+ let e=el('div','',c);e.style.width=(max?100*v/max:0)+'%';box.append(e)}
+ return box
+}
+let kind='events',limit=25;
+function overview(){
+ let cards=$('cards');cards.replaceChildren();
+ const focus=data.focus.length?data.focus:[['channels','Organic Search','Sessions'],['channels','Organic Search','Key events'],['pages','/','Sessions'],['events','page_view','Event count']];
+ for(let [t,k,m] of focus){
+ let a=value(get(t,'before'),k,m),b=value(get(t,'after'),k,m);
+ if(a==null&&b==null)continue;
+ let card=el('article');card.append(el('small',m+(daily()&&!rate(m)?' / day':'')),el('b',k),el('div',diff(a,b,m),'num '+(a==null||b==null?'':b>a?'up':b<a?'down':'')),bars(a,b,Math.max(a,b)),el('small',fmt(a,m)+' → '+fmt(b,m)));cards.append(card)
+ }
+ const p=windows.find(w=>w.start+'/'+w.end===$('before').value),q=windows.find(w=>w.start+'/'+w.end===$('after').value);
+ $('note').textContent=(!p?'No earlier non-overlapping period available. ':p.days!==q.days?'Unequal periods. '+(daily()?'Counts are divided by days in each export. ':'Totals are sensitive to period length. '):'')+'Dates come from GA4 headers. Combined periods cannot show individual months.';
+ let story='Each card compares one metric on its own scale. A higher event count may reflect tracking changes. Check definitions before interpreting performance.';
+ if(data.excluded&&p&&daily()){
+ const residual=id=>{let c=get('channels',id),x=value(get('pages',id),data.excluded,'Key events');if(c&&!c.ambiguous&&x!=null)return c.rows.reduce((s,r)=>s+r[1]['Key events'],0)/c.days-x};
+ const a=residual('before'),b=residual('after');
+ if(a>=0&&b>=0)story='Tracking check · Subtracting key events from sessions that started on '+data.excluded+' from channel totals leaves about '+fmt(a,'')+' → '+fmt(b,'')+' key events/day ('+diff(a,b,'')+'). This cross-report estimate assumes matching scopes. Verify tracking before attributing the change to sales.';
+ }
+ $('story').textContent=story;
+}
+function draw(){
+ const p=get(kind,'before'),q=get(kind,'after'),m=$('metric').value,o=$('order').selectedIndex;
+ let keys=new Set([...(p?.map.keys()||[]),...(q?.map.keys()||[])]);
+ let rows=[...keys].filter(k=>k.toLowerCase().includes($('query').value.toLowerCase())).map(k=>({k,a:value(p,k,m),b:value(q,k,m)}));
+ if(o===1||o===2)rows=rows.filter(r=>r.a!=null&&r.b!=null&&(o===1?r.b>r.a:r.b<r.a));
+ if(o>=3)rows=rows.filter(r=>o===3?r.b==null:r.a==null);
+ rows.sort((x,y)=>o===1||o===2?((y.b-y.a)-(x.b-x.a))*(o===1?1:-1):(y.b??-1)-(x.b??-1)||y.a-x.a);
+ const table=$('table'),max=rows.reduce((s,r)=>Math.max(s,r.a,r.b),0);
+ table.replaceChildren();
+ let head=el('div','','row head');head.append(el('span',names[kind]),el('span'),el('span','Earlier'),el('span','Later'),el('span','Change'));table.append(head);
+ for(let {k,a,b} of rows.slice(0,limit)){
+ const row=el('div','','row');
+ row.append(el('span',k),bars(a,b,max),el('span',fmt(a,m)),el('span',fmt(b,m)),el('span',diff(a,b,m),a==null||b==null?'':b>a?'up':b<a?'down':''));table.append(row)
+ }
+ $('legend').replaceChildren(el('i','','dot'),'Earlier   ',el('i','','dot now'),'Later · '+m+(daily()&&!rate(m)?' / day':''));
+ $('count').textContent=rows.length+' matching rows';
+ $('more').hidden=rows.length<=limit;
+ if(!rows.length)table.append(el('p','No matching rows. Check periods and filters.'));
+ $('foot').textContent='Bars share one scale within this table. Gains and drops sort by absolute difference. A dash means unavailable. Rates change in percentage points. Landing sessions cover all channels. Event names may overlap and cannot prove unique bookings. '+[p,q].map((x,i)=>(i?'Later':'Earlier')+(x?' · '+x.ambiguous+' ambiguous labels and '+x.hidden+' non-path or sensitive-looking rows omitted. ':' export unavailable. ')).join('')+(data.skipped?data.skipped+' duplicate exports skipped.':'');
+}
+function tab(t){
+ kind=t;limit=25;$('query').value='';$('order').selectedIndex=0;$('metric').replaceChildren();
+ metrics[t].forEach(m=>option('metric',m,m));
+ for(let e of $('tabs').children)e.setAttribute('aria-pressed',e.textContent===names[t]);
+ draw()
+}
+function refresh(){limit=25;overview();draw()}
+function earlier(){
+ const q=windows.find(w=>w.start+'/'+w.end===$('after').value);
+ $('before').replaceChildren();
+ const choices=windows.filter(p=>p.end<q.start);
+ if(!choices.length)option('before','Unavailable','');
+ for(let p of choices)option('before',label(p),p.start+'/'+p.end);
+ $('before').selectedIndex=$('before').children.length-1;
+}
+$('site').textContent=data.site.replace('https://','')+'   /   GA4';
+$('stamp').textContent='Private report · '+data.date;
+if(windows.length){
+ for(let p of periods)p.map=new Map(p.rows);
+ for(let p of windows)option('after',label(p),p.start+'/'+p.end);
+ $('after').selectedIndex=windows.length-1;earlier();
+ for(let t of Object.keys(names)){let e=el('button',names[t]);e.onclick=()=>tab(t);$('tabs').append(e)}
+ tab(periods.some(p=>p.kind==='events')?'events':periods[0].kind);overview();
+ $('after').onchange=()=>{earlier();refresh()};
+ for(let id of ['before','mode','metric','order'])$(id).onchange=refresh;
+ $('query').oninput=()=>{limit=25;draw()};$('more').onclick=()=>{limit+=25;draw()};
+}else $('note').textContent='No unique periods available. Resolve duplicate exports.';
+</script></html>

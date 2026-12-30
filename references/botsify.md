@@ -14,8 +14,44 @@ Use this public routing profile for the daily command. Keep all account exports,
 ```json
 {
   "id": "botsify",
+  "keyword_market": "United Kingdom",
+  "keyword_language": "English",
+  "briefs": {
+    "/whitelabel-ai-agent-platform": {
+      "intent":"Agency owners comparing reseller platforms",
+      "keywords":["white label AI platform","white label chatbot for agencies","white label AI agents"],
+      "concepts":["client workspaces|client accounts","custom domain|own domain","pricing|fees","demo|walkthrough"],
+      "next":"/pricing/whitelabel-ai-agents"
+    },
+    "/blog/white-label-ai-for-agencies/": {
+      "intent":"Evaluate costs and first steps before reselling AI services",
+      "keywords":["white label AI for agencies","how to resell AI services"],
+      "concepts":["pricing|costs","profit margin|margins","onboarding|getting started","case study|example"],
+      "next":"/whitelabel-ai-agent-platform"
+    },
+    "/blog/best-ai-agents/": {
+      "intent":"Compare products for a specific business use case",
+      "keywords":["best AI agents","best AI agents for business"],
+      "concepts":["pricing|price","limitations|cons|drawbacks","methodology|how we tested|selection criteria","integrations"],
+      "next":"/ai-agent-builder"
+    },
+    "/blog/10-websites-to-build-ai-agents-2025/": {
+      "intent":"Choose an AI agent builder and understand setup effort",
+      "keywords":["AI agent builder","websites to build AI agents"],
+      "concepts":["free plan|free trial","pricing|cost","limitations|cons","deployment|deploy"],
+      "next":"/ai-agent-builder"
+    }
+  },
+  "gsc": {"prefix":"/blog/", "decisions":"2026-12-27/url-decisions.csv"},
   "origin": "https://botsify.com",
   "property": "Botsify - GA4",
+  "diagnostic_path": "/login",
+  "analytics_focus": [
+    ["channels", "Organic Search", "Sessions"],
+    ["events", "Book Demo [PV]", "Event count"],
+    ["pages", "/pricing/whitelabel-ai-agents", "Sessions"],
+    ["pages", "/book-demo", "Sessions"]
+  ],
   "retired_links": {
     "/blog/aminadav-glickshtein-interview/": ["/blog/how-to-build-your-social-media-marketing-strategy-for-2020/"],
     "/blog/pinterest-redefining-ecommerce-marketing/": ["/blog/social-media-marketing/"]

@@ -13,6 +13,11 @@ import requests
 from bs4 import BeautifulSoup
 
 from analytics import load, render
+from dashboard import write_dashboard
+from gsc import search_report
+from content_audit import inspect_page
+
+ROOT = Path(__file__).resolve().parents[1]
 
 AGENT = 'SEOAudit'
 
@@ -26,7 +31,7 @@ def profile(path):
         raise ValueError('Use a simple site id')
     if not re.fullmatch(r'https://[A-Za-z0-9.-]+', cfg['origin']):
         raise ValueError('Use an HTTPS origin without trailing slash')
-    cfg['paths'] = list(dict.fromkeys([*cfg['paths'], *cfg.get('retired_links', {})]))
+    cfg['paths'] = list(dict.fromkeys([*cfg['paths'], *cfg.get('retired_links', {}), *cfg.get('briefs', {})]))
     if not 1 <= len(cfg['paths']) <= 50:
         raise ValueError('Choose 1 to 50 public paths')
     return cfg
@@ -82,7 +87,7 @@ def crawl(cfg):
         try:
             chain, body, header = fetch(path)
             status, final = chain[-1]
-            doc = BeautifulSoup(body, 'html.parser')
+            doc = BeautifulSoup(body, 'html.parser', from_encoding='utf-8')
             canonical = [urljoin(final, x['href']) for x in doc.select('link[rel~=canonical][href]')]
             directives = ' '.join([header]+[x.get('content','') for x in doc.select('meta[name=robots i],meta[name=googlebot i]')]).lower()
             blocked = bool(re.search(r'\b(noindex|none)\b', directives))
@@ -112,6 +117,8 @@ def crawl(cfg):
                     flags.append('missing link '+target)
             rows[path] = dict(chain=chain, canonical=canonical, directives=directives,
                               listed=base+path in listed if listed else None, flags=flags)
+            if status == 200 and len(chain) == 1:
+                rows[path]['content'] = inspect_page(doc, final, cfg.get('briefs', {}).get(path, {}), datetime.now().year)
         except (requests.RequestException, ValueError) as exc:
             warnings.append(f'{path} unchecked ({type(exc).__name__})')
     return rows, warnings
@@ -121,8 +128,10 @@ def compare(rows, prior):
     lines = []
     for path, row in rows.items():
         if path in prior and row != prior[path]:
-            changed = ', '.join(k for k in row if row[k] != prior[path].get(k))
-            lines.append(f'- **Changed** {path} · {changed}')
+            changed = ', '.join(k for k in row if (k != 'content' or k in prior[path])
+                                and row[k] != prior[path].get(k))
+            if changed:
+                lines.append(f'- **Changed** {path} · {changed}')
         if row['flags']:
             lines.append(f"- **Review** {path} · {', '.join(row['flags'])}")
     return lines
@@ -135,11 +144,12 @@ def main():
     args = parser.parse_args()
     cfg = profile(args.profile)
     now = datetime.now().astimezone()
-    root = Path('reports') / cfg['id'] / 'daily'
+    root = ROOT / 'reports' / cfg['id'] / 'daily'
     out = root / now.strftime('%Y-%m-%d') / now.strftime('%H%M%S-%f')
     history = sorted(root.glob('*/*/crawl.json'))
     prior = json.loads(history[-1].read_text(encoding='utf8')) if history else {}
-    exports, warnings = load(Path('data') / cfg['id'], cfg.get('property'), now.date())
+    inputs = ROOT / 'data' / cfg['id']
+    exports, warnings = load(inputs, cfg.get('property'), now.date())
     rows = {}
     if not args.offline:
         try:
@@ -163,6 +173,17 @@ def main():
     lines += ['', *render(exports, cfg, now.date())]
     lines += ['\n## Follow-up', *['- '+x for x in cfg.get('review', [])]]
     report = out/'daily.md'
+    ga = None
+    if exports:
+        ga = write_dashboard(out, exports, cfg, now)
+        lines.insert(2, '[Open interactive GA4 comparison](dashboard.html)\n')
+    if cfg.get('gsc') and any(inputs.glob('*.xlsx')):
+        try:
+            search_report(inputs, root.parent, out, cfg, now, ga, rows)
+            lines.insert(2, '[Open search performance and decisions](index.html)\n')
+        except Exception as exc:
+            warnings.append('Search report failed')
+            lines.append(f'GSC unavailable · {type(exc).__name__} · {exc}')
     report.write_text('\n'.join(lines)+'\n', encoding='utf8')
     print(report)
     if not args.offline and (len(rows) != len(cfg['paths']) or warnings):

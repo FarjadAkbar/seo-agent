@@ -1,0 +1,147 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>Search performance · SEO audit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#172839;font:15px/1.52 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header{max-width:1280px;padding:22px 4%;margin:auto}header,.flex,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #d6dee3}header b{font-size:18px;letter-spacing:-.5px}header b:before{content:'◒';color:#008477;margin-right:10px}
+nav{justify-content:flex-start;gap:5px;margin-bottom:24px}button,select,input,a.download{font:inherit;color:inherit;background:white;border:1px solid #d1dae0;border-radius:8px;padding:9px 13px;max-width:100%;text-decoration:none}button,select{cursor:pointer}button:hover{border-color:#008477}button.on{background:#122e41;color:white;border-color:#122e41}
+h1,h2,p{margin:0 0 10px}h1{font-size:clamp(26px,3.1vw,42px);line-height:1.15;letter-spacing:-.04em}h2{font-size:19px;letter-spacing:-.4px}p,small,footer{color:#536776}small,footer{font-size:13px}footer{padding:18px 0}
+.grid,.pair{display:grid;gap:14px;grid-template-columns:repeat(4,1fr);margin:20px 0}.pair{grid-template-columns:1fr 1fr}
+article,section{background:white;border:1px solid #dbe3e7;border-radius:14px;padding:20px;min-width:0}article strong{display:block;font-size:30px;letter-spacing:-1px;margin:4px 0}.up{color:#007663}.down{color:#b84021}.delta{font-weight:650}
+section{margin:14px 0}.muted{color:#536776}.chip{color:#006b63;font-size:12px;font-weight:750;letter-spacing:1px;text-transform:uppercase;margin-bottom:10px}
+aside{background:#e0efec;border-left:4px solid #008477;padding:15px 20px;margin:16px 0;border-radius:0 10px 10px 0}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}td,th{padding:12px 10px;text-align:right;border-bottom:1px solid #e6ecef}th{font-size:12px;color:#556978;background:#f5f8fa}td:first-child,th:first-child{text-align:left;white-space:normal;min-width:175px;max-width:330px;overflow-wrap:anywhere}td.wrap{text-align:left;white-space:normal;min-width:230px;max-width:370px}a{color:#17597b}td a{text-decoration:none}td a:hover{text-decoration:underline}tr:hover{background:#f5faf9}
+.plot{display:flex;min-width:700px;height:265px;gap:6px;margin:20px 0 6px;background:repeating-linear-gradient(to top,transparent 0,transparent 52px,#e9eef1 52px,#e9eef1 53px)}
+.col{flex:1;display:flex;align-items:center;justify-content:end;flex-direction:column;font-size:11px;gap:4px}.col i{width:72%;background:#10877f;border-radius:5px 5px 0 0}.col.partial i{background:repeating-linear-gradient(45deg,#889cac 0 4px,#aabac5 4px 8px)}.col span{white-space:nowrap}
+.mini{min-width:95px}.mini i{display:block;height:6px;background:#b6c8d6;margin:3px 0;border-radius:3px}.mini i+i{background:#008477}
+.rank{padding:12px 0;border-top:1px solid #e0e7eb;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.rank a{overflow-wrap:anywhere}
+#more{margin-top:14px}details{padding:12px 0}summary{cursor:pointer}input{min-width:205px}
+@media(max-width:850px){.grid{grid-template-columns:1fr 1fr}.pair{grid-template-columns:1fr}article,section{padding:14px}nav button{font-size:13px;padding:8px}article strong{font-size:24px}.grid{gap:8px}}
+@media print{nav,button,input,select{display:none}.scroll{overflow:visible}table{font-size:10px;white-space:normal}article,section{break-inside:avoid}body{print-color-adjust:exact}}
+</style>
+<header><b id="brand"></b><div class="flex"><small id="stamp"></small><a class="download" href="url-decisions.csv" id="csv">URL decisions ↓</a><button onclick="print()">Print tab</button></div></header>
+<main><nav id="nav"></nav><div id="view"></div><footer id="foot"></footer></main>
+<script>
+const D=__SEARCH_DATA__;
+const [A,B,H]=D.periods, $=id=>document.getElementById(id),v=$('view');
+const esc=s=>String(s??'').replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
+const num=(x,n=2)=>x==null?'—':x.toLocaleString('en-US',{maximumFractionDigits:n});
+const pct=(x,y)=>x==null||y==null?'—':x===0?(y?'From zero':'Flat'):signed((y/x-1)*100)+'%';
+const signed=(x,n=1)=>(x>0?'+':'')+x.toFixed(n);
+const change=(x,y,mode=0)=>x==null||y==null?'—':'<span class="delta '+(x===y?'':(y>x)!=(mode===2)?'up':'down')+'">'+(mode===1?signed((y-x)*100,3)+' pp':mode===2?signed(y-x,2):pct(x,y))+'</span>';
+const range=x=>x.start+' – '+x.end, fmt=(x,i)=>x==null?'—':i===2?(100*x).toFixed(3)+'%':num(x);
+const link=x=>x.startsWith('https://')?'<a target="_blank" rel="noreferrer" href="'+esc(x)+'">'+esc(x.replace(D.scope,'' )||'/')+'</a>':esc(x);
+const table=(cols,rows)=>'<div class="scroll"><table><thead><tr>'+cols.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((x,i)=>'<td'+(i&&String(x).length>100&&!String(x).includes('class=')?' class="wrap"':'')+'>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const opts=xs=>xs.map(x=>'<option>'+esc(x)+'</option>').join('');
+const title=(s,t)=>'<div class="chip">'+esc(s)+'</div><h1>'+esc(t)+'</h1>';
+const names=['Clicks','Impressions','CTR','Avg. position'];
+const dates=range(A)+' ('+A.days+' days) vs '+range(B)+' ('+B.days+' days)';
+$('brand').textContent=D.scope.replace('https://','');$('stamp').textContent='Private · '+D.run;$('csv').hidden=!D.decisions.length;
+function joined(k){
+ let a=new Map(A[k].map(([s,...r])=>[s,r])),b=new Map(B[k].map(([s,...r])=>[s,r]));
+ return [...new Set([...a.keys(),...b.keys()])].map(key=>[key,a.get(key),b.get(key)])
+}
+function trend(){
+ const i=$('series').selectedIndex, daily=$('scale').selectedIndex===0;
+ const values=D.monthly.map(r=>r[2+i]/(daily&&i<2?r[1]:1)),max=Math.max(1e-8,...values);
+ $('plot').innerHTML=values.map((x,j)=>{
+ let [m,n]=D.monthly[j],partial=n!==new Date(Date.UTC(+m.slice(0,4),+m.slice(5),0)).getUTCDate();
+ let label=new Date(m+'-01').toLocaleDateString('en-US',{month:'short',year:'2-digit',timeZone:'UTC'});
+ return '<div class="col '+(partial?'partial':'')+'" title="'+m+' · '+n+' days · '+fmt(x,i)+'"><b>'+ (i===2?(x*100).toFixed(2)+'%':num(x,1))+'</b><i style="height:'+Math.max(0,210*x/max)+'px"></i><span>'+label+'</span></div>'
+ }).join('');
+}
+function overview(){
+ const same=D.matched.length===2;
+ const [a,b]=same?D.matched.map(r=>r.slice(2)):[A.totals,B.totals];
+ const scope=same?D.matched.map(x=>x[0]+' – '+x[1]).join(' vs '):dates;
+ v.innerHTML=title('Google Search Console · Web','How did blog search change?')+'<p>'+scope+'</p><div class="grid">'+names.map((n,i)=>'<article><small>'+n+'</small><strong>'+fmt(b[i],i)+'</strong>'+change(a[i],b[i],i===2?1:i===3?2:0)+' <small>from '+fmt(a[i],i)+'</small></article>').join('')+'</div>'+
+ '<section><div class="flex"><h2>Monthly search trend</h2><div><select aria-label="Trend metric" id="series">'+opts(names)+'</select> <select aria-label="Scale" id="scale">'+opts(['Daily averages','Monthly totals'])+'</select></div></div><div class="scroll"><div class="plot" id="plot"></div></div><small>Striped bars indicate partial months. Lower position is better. CTR and position are weighted by impressions.</small></section>'+
+ '<aside><b>Longer view</b> · Clicks per day moved from '+num(A.totals[0]/A.days)+' to '+num(B.totals[0]/B.days)+' ('+change(A.totals[0]/A.days,B.totals[0]/B.days)+'). '+dates+'.</aside>';
+ if(same && a[1] && b[1]){
+ const volume=(b[1]-a[1])*a[2],rate=b[1]*(b[2]-a[2]);
+ v.insertAdjacentHTML('beforeend','<aside><b>What changed in the matched days?</b> At the earlier CTR, the change in impressions accounts for about '+signed(volume,0)+' clicks. The change in CTR accounts for roughly '+signed(rate,0)+' more in the calculation. This breakdown describes the change, without identifying its cause. Page and query totals below cover longer periods.</aside>')
+ }
+ $('series').onchange=$('scale').onchange=trend;trend();
+ let rows=joined('Pages').filter(r=>r[1]&&r[2]),delta=r=>r[2][0]/B.days-r[1][0]/A.days;
+ v.insertAdjacentHTML('beforeend','<div class="pair">'+[1,-1].map(s=>'<article><h2>'+(s===1?'Gaining':'Losing')+' clicks per day</h2><p>Matched pages · longer view</p>'+rows.filter(r=>s*delta(r)>0).sort((x,y)=>s*(delta(y)-delta(x))).slice(0,5).map(r=>'<div class="rank">'+link(r[0])+'<b class="'+(s===1?'up':'down')+'">'+signed(delta(r),3)+'</b></div>').join('')+'</article>').join('')+'</div>'+
+ '<section><h2>Monthly totals</h2>'+table(['Month','Days',...names,'Clicks / day','Daily change vs prior month'],D.monthly.map(([m,n,c,i,t,p],j)=>{let x=D.monthly[j-1];return [m,n,num(c),num(i),fmt(t,2),num(p),num(c/n),x?change(x[2]/x[1],c/n):'—']}).reverse())+'</section>')
+}
+function explore(t){
+ let ga=t==='Analytics',kind=ga?'events':t,limit=30;
+ v.innerHTML=title(ga?'GA4 · All channels':'Google Search Console · Web',ga?'Events and landing pages':t)+'<p id="range"></p><section><div class="flex">'+(ga?'<select aria-label="GA4 report" id="kind">'+opts(['Events','Landing pages','Channels'])+'</select>':'')+'<input type="search" id="search" placeholder="Search results…" aria-label="Search results"><select id="metric" aria-label="Metric"></select><select id="sort" aria-label="Order">'+opts(['Largest later values','Largest gains','Largest drops','Earlier only','Later only'])+'</select></div><p id="summary"></p><div id="results"></div><button id="more">Show more</button></section>';
+ let rows,days,labels;
+ function setup(){
+ if(ga){
+ kind=['events','pages','channels'][$('kind').selectedIndex];
+ labels=kind==='events'?['Event count']:kind==='pages'?['Sessions','Key events']:['Sessions','Key events','Engagement rate','Session key event rate'];
+ const periods=D.ga.periods.filter(p=>p.kind===kind),q=periods.at(-1),p=periods.filter(x=>x.end<q?.start).at(-1);
+ let a=new Map(p?.rows||[]),b=new Map(q?.rows||[]);
+ rows=[...new Set([...a.keys(),...b.keys()])].map(k=>[k,...[a,b].map(m=>m.has(k)?labels.map(l=>m.get(k)[l]):null)]);
+ days=[p?.days,q?.days];$('range').textContent=[p,q].map(x=>x?range(x):'Unavailable').join(' vs ')+' · Property-wide. Events may overlap. No attribution to individual search queries.';
+ }else{rows=joined(kind);labels=names;days=[A.days,B.days];$('range').textContent=dates}
+ $('metric').innerHTML=opts(labels);$('search').value='';$('sort').selectedIndex=0;reset()
+ }
+ function draw(){
+ let i=$('metric').selectedIndex,ord=$('sort').selectedIndex,mode=i<2?0:i===3&&!ga?2:1;
+ let values=rows.filter(r=>r[0].toLowerCase().includes($('search').value.toLowerCase())).map(([k,a,b])=>{
+ let x=a?a[i]/(mode?1:days[0]):null,y=b?b[i]/(mode?1:days[1]):null;
+ return {k,a,b,x,y,d:x==null||y==null?null:(y-x)*(mode===2?-1:1)}});
+ values=values.filter(r=>[true,r.d>0,r.d<0,r.y==null,r.x==null][ord]);
+ values.sort((a,b)=>ord===1?b.d-a.d:ord===2?a.d-b.d:(b.y??-1)-(a.y??-1)||b.x-a.x);
+ let max=Math.max(.0001,...values.flatMap(r=>[r.x,r.y]));
+ $('summary').textContent=values.length+' rows · Blue-gray is earlier, teal is later. '+(mode===0?'Changes use daily averages.':'Rates use percentage points. Lower position is better.');
+ let f=x=>fmt(x,mode===1?2:0);
+ $('results').innerHTML=table([ga?$('kind').value:t,'Relative size','Earlier'+(mode?'':' / day'),'Later'+(mode?'':' / day'),'Change',...(mode?[]:['Earlier total','Later total']),...(ga?[]:['Later CTR','Later position'])],values.slice(0,limit).map(({k,a,b,x,y})=>[t==='Pages'?link(k):esc(k),'<div class="mini"><i style="width:'+100*x/max+'%"></i><i style="width:'+100*y/max+'%"></i></div>',f(x),f(y),change(x,y,mode),...(mode?[]:[num(a?.[i]),num(b?.[i])]),...(ga?[]:[fmt(b?.[2],2),num(b?.[3])])]));
+ $('more').hidden=values.length<=limit
+ }
+ function reset(){limit=30;draw()}
+ if(ga)$('kind').onchange=setup;
+ $('metric').onchange=$('sort').onchange=$('search').oninput=reset;$('more').onclick=()=>{limit+=30;draw()};setup()
+}
+function actions(){
+ v.innerHTML=title('Editorial review','Blog decisions')+'<p>'+dates+'. Priorities describe link maintenance. Editorial changes require approval.</p><section><div class="flex"><input type="search" id="q" placeholder="Find article…" aria-label="Find article"><select id="filter" aria-label="Decision filter">'+opts(['All articles','Update','Keep','P1','P2','Missing latest data'])+'</select></div><div id="items"></div></section>';
+ function draw(){
+ let s=$('filter').selectedIndex,rs=D.decisions.filter(r=>[true,r.proposed_decision==='update',r.proposed_decision==='keep',r.priority==='P1',r.priority==='P2',r.gsc_match!=='Latest'][s]&&(r.title+r.url).toLowerCase().includes($('q').value.toLowerCase()));
+ $('items').innerHTML='<p>'+rs.length+' articles · Earlier → later totals</p>'+rs.map(r=>'<details><summary><b>'+esc(r.priority)+' · '+esc(r.proposed_decision)+'</b> &nbsp; '+esc(r.title)+' &nbsp; <small>'+[r.gsc_previous_clicks,r.gsc_clicks].map(x=>x===''?'—':x).join(' → ')+' clicks</small></summary><p>'+link(r.url)+'</p>'+table(['Period',...names],['gsc_previous','gsc','gsc_history'].map(k=>[r[k+'_period'],...['clicks','impressions','ctr','position'].map((f,i)=>{let x=r[k+'_'+f];return x===''?'—':fmt(+x,i)})]))+'<p>'+esc(r.gsc_action)+'</p><p>'+esc(r.recommended_action)+'</p><p style="overflow-wrap:anywhere">'+esc(r.broken_targets||r.redirect_fixes)+'</p></details>').join('')
+ }
+ $('q').oninput=$('filter').onchange=draw;draw()
+}
+function sources(){
+ v.innerHTML=title('Data coverage','Sources & limitations')+'<section>'+table(['Search Console file','Start','End','Days','Pages','Queries','Clicks'],D.periods.map(p=>[esc(p.file),p.start,p.end,p.days,p.Pages.length,p.Queries.length,num(p.totals[0])]))+
+ '<p>Daily chart rows are counted once across overlapping files. CTR equals clicks divided by impressions. Position is approximate because daily averages are rounded. The date comparison at the top uses the same days of the month where available.</p><p>Only the overall chart contains daily results. Page, query, device and country rows compare whole export periods. The tables may omit low-volume results and cannot connect a specific query to a page. Search performance is separate from URL Inspection.</p><p>URL decisions use exact matches. At least 100 impressions without clicks prompts a review. A decline above 30% in daily impressions with at least 100 earlier impressions prompts investigation. These are review rules, not proof that an edit will help.</p></section>'+
+ (D.ga?'<section><h2>GA4 · All users</h2>'+table(['Export','From','Through','Days','Ambiguous labels','Filtered rows'],D.ga.periods.map(p=>[esc(p.file||p.kind),p.start,p.end,p.days,p.ambiguous,p.hidden]))+'<p>Landing paths with potential identifiers and ambiguous labels are omitted. No assumption of matching dates or audience between GA4 and Search Console.</p></section>':'')
+}
+function research(t){
+ const d=D.research;
+ if(t==='Content'){
+ v.innerHTML=title('Public HTML · '+D.run,'Content review')+'<p>Proposed intent and terms are editorial hypotheses. Checks look for specific phrases and links. Verify context in the rendered page before editing.</p>';
+ let entries=Object.entries(d.pages).sort((a,b)=>Number(!!b[1].brief.intent)-Number(!!a[1].brief.intent));
+ if(!entries.length)v.insertAdjacentHTML('beforeend','<aside>No fresh page content in this run. Run a live crawl for content checks.</aside>');
+ for(let [path,r] of entries){
+ let b=r.brief;
+ v.insertAdjacentHTML('beforeend','<section><div class="chip">'+esc(path)+'</div><h2>'+esc(r.title)+'</h2><p>'+esc(b.intent||'No intent brief assigned')+'</p><small>'+r.words+' words · '+r.links+' internal destinations · '+r.missing_alt+' images without alt attributes</small>'+
+ (b.keywords?'<p>Proposed searches · '+esc(b.keywords.join(' · '))+'</p>':'')+
+ (r.notes.length?'<aside>'+r.notes.map(esc).join('<br>')+'</aside>':'<p>No configured text checks flagged an issue.</p>')+
+ '<details><summary>Inspect opening copy, description and headings</summary><p>'+esc(r.intro)+'</p><p>Meta description · '+esc(r.description||'Missing')+'</p>'+r.headings.map(x=>'<div>'+esc(x)+'</div>').join('')+'</details></section>')
+ }
+ return
+ }
+ let sample=d.keywords.find(x=>x.volume)?.volume;
+ v.innerHTML=title([d.market,d.language].filter(Boolean).join(' · ')||'Market research','Keyword demand')+'<p>GSC across all exported countries · '+range(B)+' · Search impressions measure visibility for this property. Target pages are proposed, not verified query-to-page matches.</p><aside>'+esc(sample?[sample.provider,sample.market,sample.language,sample.period,'As of '+sample.as_of].join(' · '):'Monthly search volume unavailable. Import a provider export with market, language and averaging period. A dash is unknown.')+'</aside><section><div class="flex"><input id="term" type="search" placeholder="Find keyword…" aria-label="Keyword"><select id="ranking" aria-label="Sort keywords">'+opts(['Proposed targets first','Highest impressions','Highest volume','Clicks'])+'</select><a class="download" href="keyword-research.csv">Export CSV ↓</a></div><div id="terms"></div><button id="next">Show more</button></section>';
+ let count=30;
+ function draw(){
+ const k=$('ranking').selectedIndex,score=x=>[x.targets.length,x.gsc?.[1],x.volume?.monthly_searches,x.gsc?.[0]][k]??-1;
+ let filtered=d.keywords.filter(x=>x.term.includes($('term').value.toLowerCase())).sort((x,y)=>score(y)-score(x));
+ $('terms').innerHTML=table(['Keyword','Monthly searches','GSC clicks','Impressions','CTR','Position','Proposed target'],filtered.slice(0,count).map(x=>[esc(x.term),num(x.volume?.monthly_searches),num(x.gsc?.[0]),num(x.gsc?.[1]),fmt(x.gsc?.[2],2),num(x.gsc?.[3]),esc(x.targets.join(', '))]));
+ $('next').hidden=count>=filtered.length
+ }
+ $('ranking').onchange=$('term').oninput=()=>{count=30;draw()};$('next').onclick=()=>{count+=30;draw()};draw()
+}
+for(let t of ['Overview','Pages','Content','Keywords','Queries','Devices','Countries',...(D.decisions.length?['Decisions']:[]),...(D.ga?['Analytics']:[]),'Sources']){
+ let b=document.createElement('button');b.textContent=t;$('nav').append(b);
+ b.onclick=()=>{for(let x of $('nav').children){x.className=x===b?'on':'';x.setAttribute('aria-pressed',x===b)};if(t==='Overview')overview();else if(t==='Decisions')actions();else if(t==='Sources')sources();else if(['Content','Keywords'].includes(t))research(t);else explore(t);$('foot').textContent='Private report · A dash means the row or comparison is unavailable. Missing results do not imply zero traffic.'}
+}
+$('nav').firstElementChild.click()
+</script></html>

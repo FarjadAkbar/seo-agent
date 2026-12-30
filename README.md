@@ -38,7 +38,25 @@ The latest period is compared with the nearest earlier non-overlapping period pe
 
 Outputs go to reports/SITE_ID/daily/DATE/TIME/daily.md. Use --offline for analytics only. Exit 2 indicates a partial live run. Inspect warnings even on success. Inputs and reports are Git-ignored. Keep them private and never force-add them.
 
+## Content and keyword research
+
+In the profile, add a `briefs` object keyed by public page path. Each brief supports an intent, a keywords array, a concepts array with pipe-separated alternatives, and a next internal link. The live crawler checks main copy, headings, opening paragraphs, metadata and link coverage. Review matches in context before editing. The combined GSC report includes Content and Keywords tabs.
+
+For market estimates, normalize provider results into `data/SITE_ID/keywords/volume.csv` with this header.
+
+```csv
+keyword,monthly_searches,provider,market,language,period,as_of
+```
+
+Supply one provider, target market, language, averaging period and ISO snapshot date per file. Use a nonnegative integer estimate per distinct keyword. Omit unavailable values and ranges. Match keyword_market and keyword_language exactly. Only the local CSV is read. GSC impressions and target page suggestions are separate from provider estimates.
+
 ## Scheduling
+
+For Search Console, put standard English Performance XLSX exports in the same private site input directory. Set the profile's `gsc` object with a `prefix` such as `/blog/` and optionally a `decisions` CSV path relative to the site's reports folder. Supply two non-overlapping periods and a longer historical export using the same filters. Daily chart dates are deduplicated and checked for conflicts. Page and query comparisons use entire periods. Keep each site's data separate.
+
+Open `reports/SITE_ID/index.html` for the latest combined review and `reports/SITE_ID/url-decisions.csv` for enriched decisions. Dated snapshots stay inside the repository's ignored reports directory even when the command runs from another working directory.
+
+When GA4 exports are available, open dashboard.html beside daily.md in a browser. Search landing pages, events or channels and compare daily averages or totals. For monthly comparisons provide one export per dimension per calendar month with identical filters. The dashboard never splits aggregate periods into invented monthly values. Keep this self-contained file private because it embeds report data.
 
 Set the scheduler working directory to this repository and run the daily command with the virtual environment Python after fresh exports arrive. Retain reports for drift detection. For Codex skill discovery install this repository as seo-audit under your skills directory. Example scheduled prompt follows.
 
